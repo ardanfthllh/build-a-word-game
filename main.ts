@@ -11,7 +11,7 @@
 // The program never deletes /output: the grader mounts it, and removing a mount point
 // fails. It only creates directories and overwrites files inside it.
 
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -51,10 +51,25 @@ if (existsSync(join(here, 'screenshots'))) {
 try {
   writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
   console.log('main.ts: dossier.json written.');
+  console.log(`main.ts: handed in game/ (${countFiles(join(out, 'game'))} files) and screenshots/ (${countFiles(join(out, 'screenshots'))} images).`);
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
   // buildDossier stops at its first refusal; the grader keeps a run's output, so a local
   // run (above) is where this is read before submitting. Print the refusal and exit 1.
   console.error(`main.ts: no dossier.json written: ${err.message}`);
   process.exitCode = 1;
+}
+
+/** How many plain files sit under `dir`, at any depth. */
+function countFiles(dir: string): number {
+  let count = 0;
+  const stack = [dir];
+  while (stack.length > 0) {
+    const current = stack.pop()!;
+    for (const entry of readdirSync(current, { withFileTypes: true })) {
+      if (entry.isDirectory()) stack.push(join(current, entry.name));
+      else if (entry.isFile()) count += 1;
+    }
+  }
+  return count;
 }
